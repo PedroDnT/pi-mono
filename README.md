@@ -76,12 +76,20 @@ npm run release:minor    # New features
 npm run release:major    # Breaking changes
 ```
 
-This handles version bump, CHANGELOG updates, commit, tag, publish, and push.
+This handles version bump, CHANGELOG updates, commit, tag, publish to NPM, and push to GitHub.
 
-**NPM Token Setup**: Requires a granular access token with "Bypass 2FA on publish" enabled.
+**Automated Deployment:** When you push a version tag (via the release script), GitHub Actions automatically:
+- Publishes all packages to NPM
+- Builds binaries for all platforms
+- Creates a GitHub release with binaries and changelog
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for complete deployment documentation.
+
+**NPM Token Setup** (for manual publishing): Requires a granular access token with "Bypass 2FA on publish" enabled.
 - Go to https://www.npmjs.com/settings/badlogic/tokens/
 - Create a new "Granular Access Token" with "Bypass 2FA on publish"
 - Set the token: `npm config set //registry.npmjs.org/:_authToken=YOUR_TOKEN`
+- Or add `NPM_TOKEN` secret in GitHub repository settings for automated deployment
 
 ## License
 

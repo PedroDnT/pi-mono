@@ -10,6 +10,12 @@ on:
         description: 'Tag to build (e.g., v0.12.0)'
         required: true
         type: string
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Tag to build (e.g., v0.12.0)'
+        required: true
+        type: string
 
 permissions:
   contents: write

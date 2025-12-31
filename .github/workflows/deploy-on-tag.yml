@@ -1,0 +1,87 @@
+name: Deploy on Tag Push
+
+# This workflow automatically triggers when a version tag is pushed
+# It orchestrates both NPM publishing and binary builds
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  extract-version:
+    name: Extract version from tag
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.extract.outputs.tag }}
+      version: ${{ steps.extract.outputs.version }}
+    steps:
+      - name: Extract version
+        id: extract
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"
+          VERSION="${TAG#v}"
+
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+
+          echo "Deploying $TAG (version: $VERSION)"
+
+  publish-npm:
+    name: Publish to NPM
+    needs: extract-version
+    uses: ./.github/workflows/publish.yml
+    secrets: inherit
+    with:
+      tag: ${{ needs.extract-version.outputs.tag }}
+
+  build-binaries:
+    name: Build and release binaries
+    needs: extract-version
+    uses: ./.github/workflows/build-binaries.yml
+    secrets: inherit
+    with:
+      tag: ${{ needs.extract-version.outputs.tag }}
+
+  announce:
+    name: Deployment complete
+    runs-on: ubuntu-latest
+    needs: [extract-version, publish-npm, build-binaries]
+    if: always()
+    steps:
+      - name: Create summary
+        run: |
+          cat >> $GITHUB_STEP_SUMMARY <<'EOF'
+          # 🎉 Automated Deployment Complete
+
+          **Version:** `${{ needs.extract-version.outputs.version }}`
+          **Tag:** `${{ needs.extract-version.outputs.tag }}`
+
+          ## Results
+
+          | Component | Status |
+          |-----------|--------|
+          | NPM Publish | ${{ needs.publish-npm.result == 'success' && '✅ Success' || '❌ Failed' }} |
+          | Binary Builds | ${{ needs.build-binaries.result == 'success' && '✅ Success' || '❌ Failed' }} |
+
+          ${{ needs.publish-npm.result == 'success' && needs.build-binaries.result == 'success' && '
+
+          ## ✅ All systems deployed successfully!
+
+          Your release is now available:
+          - **NPM:** https://www.npmjs.com/search?q=%40mariozechner%2Fpi-
+          - **GitHub:** https://github.com/${{ github.repository }}/releases/tag/${{ needs.extract-version.outputs.tag }}
+          - **Binaries:** Available in the GitHub release
+
+          ' || '
+
+          ## ⚠️ Deployment had issues
+
+          Please check the failed jobs above and retry if needed.
+
+          ' }}
+          EOF
